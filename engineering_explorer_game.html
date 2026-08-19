@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Engineering Explorer — Challenge Game</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: linear-gradient(135deg, #061b3a, #0b4f8a);
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px;
+  }
+  .game {
+    width: min(900px, 100%);
+    background: rgba(255,255,255,.97);
+    color: #10233f;
+    border-radius: 24px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.35);
+    overflow: hidden;
+  }
+  header {
+    padding: 24px 28px 18px;
+    background: #082a55;
+    color: white;
+  }
+  header h1 { margin: 0 0 5px; font-size: clamp(28px, 5vw, 42px); }
+  header p { margin: 0; opacity: .9; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 14px 20px;
+    background: #eaf3fb;
+    text-align: center;
+  }
+  .stat { font-weight: 700; }
+  .stat span { display:block; font-size: 22px; margin-top: 3px; }
+  .progress {
+    height: 10px;
+    background: #d9e5ef;
+  }
+  .bar {
+    height: 100%;
+    width: 0%;
+    background: #f39c12;
+    transition: width .25s;
+  }
+  main { padding: 28px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .center { text-align:center; }
+  h2 { font-size: 30px; margin-top: 0; }
+  .levels {
+    display:grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap:14px;
+    margin-top:20px;
+  }
+  button {
+    border:0;
+    border-radius:14px;
+    padding:14px 18px;
+    font-size:16px;
+    font-weight:700;
+    cursor:pointer;
+    transition:transform .15s, opacity .15s;
+  }
+  button:hover { transform: translateY(-2px); }
+  .primary { background:#f39c12; color:#10233f; }
+  .secondary { background:#0b5ea8; color:#fff; }
+  .answer {
+    width:100%;
+    margin:10px 0;
+    text-align:left;
+    background:#eef5fa;
+    color:#10233f;
+    border:2px solid #d4e2ee;
+  }
+  .answer:hover { background:#e2eef8; }
+  .answer.correct { background:#c9f4d6; border-color:#31a85a; }
+  .answer.wrong { background:#ffd8d8; border-color:#dc4d4d; }
+  .feedback {
+    margin:16px 0;
+    padding:14px;
+    border-radius:12px;
+    background:#f4f7fa;
+    min-height:52px;
+    font-weight:700;
+  }
+  .challenge {
+    margin: 10px 0 18px;
+    padding: 20px;
+    background: #f7fafc;
+    border-radius: 16px;
+    border:1px solid #dce7f0;
+  }
+  .challenge h3 { margin-top:0; font-size:25px; }
+  .drag-area {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:16px;
+    margin-top:16px;
+  }
+  .draggables, .dropzones { display:grid; gap:10px; }
+  .drag-item, .drop-zone {
+    padding:14px;
+    border-radius:12px;
+    border:2px dashed #9fb4c8;
+    background:white;
+    min-height:52px;
+    font-weight:700;
+  }
+  .drag-item { cursor:grab; border-style:solid; }
+  .drop-zone.over { background:#e7f3ff; border-color:#0b5ea8; }
+  .drop-zone.correct { background:#c9f4d6; border-color:#31a85a; }
+  .drop-zone.wrong { background:#ffd8d8; border-color:#dc4d4d; }
+  .small { color:#516579; font-size:14px; }
+  .hidden { display:none !important; }
+  .result {
+    font-size:22px;
+    padding:20px;
+    border-radius:16px;
+    background:#eef7ff;
+    margin:20px 0;
+  }
+  .badge { font-size:64px; }
+  @media (max-width:650px) {
+    .levels, .drag-area { grid-template-columns:1fr; }
+    main { padding:20px; }
+  }
+</style>
+</head>
+<body>
+<div class="game">
+  <header>
+    <h1>⚙️ Engineering Explorer</h1>
+    <p>Mission: think like an engineer!</p>
+  </header>
+
+  <div class="stats" id="stats">
+    <div class="stat">⭐ Score<span id="score">0</span></div>
+    <div class="stat">❤️ Lives<span id="lives">3</span></div>
+    <div class="stat">🧩 Question<span id="qnum">1/10</span></div>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+
+  <main>
+    <section id="start" class="screen active center">
+      <div class="badge">🧠⚙️</div>
+      <h2>Ready for the Engineering Challenge?</h2>
+      <p>Answer questions, earn points, and complete a drag-and-drop machine challenge.</p>
+      <div class="levels">
+        <button class="primary" onclick="startGame('machines')">Level 1: Machines</button>
+        <button class="secondary" onclick="startGame('mechanics')">Level 2: Mechanics</button>
+      </div>
+      <p class="small">You can restart and try another level anytime.</p>
+    </section>
+
+    <section id="quiz" class="screen">
+      <div class="challenge">
+        <div class="small" id="levelName"></div>
+        <h3 id="question"></h3>
+        <div id="answers"></div>
+        <div class="feedback" id="feedback">Choose an answer.</div>
+        <button class="primary hidden" id="nextBtn" onclick="nextQuestion()">Next Challenge →</button>
+      </div>
+    </section>
+
+    <section id="drag" class="screen">
+      <div class="challenge">
+        <div class="small">BONUS CHALLENGE • +50 points</div>
+        <h3>Match the simple machine to its example!</h3>
+        <p>Drag each machine name onto the correct example.</p>
+        <div class="drag-area">
+          <div class="draggables" id="draggables"></div>
+          <div class="dropzones" id="dropzones"></div>
+        </div>
+        <div class="feedback" id="dragFeedback">Complete all four matches.</div>
+        <button class="primary hidden" id="finishBtn" onclick="showResult()">See My Result →</button>
+      </div>
+    </section>
+
+    <section id="result" class="screen center">
+      <div class="badge" id="resultBadge">🏆</div>
+      <h2>Mission Complete!</h2>
+      <div class="result" id="resultText"></div>
+      <button class="primary" onclick="location.reload()">Play Again</button>
+    </section>
+  </main>
+</div>
+
+<script>
+const data = {
+  machines: [
+    {q:"What is a machine?", a:["A device that helps us do a task","A type of food","Only a computer","A kind of weather"], c:0, e:"A machine is a device that helps us perform a task more easily."},
+    {q:"Which simple machine is a ramp?", a:["Lever","Pulley","Inclined plane","Wedge"], c:2, e:"A ramp is an inclined plane."},
+    {q:"Which simple machine uses a wheel and a rope to help lift things?", a:["Pulley","Wedge","Screw","Lever"], c:0, e:"A pulley uses a grooved wheel and a rope or cable."},
+    {q:"Which object is an example of a lever?", a:["Seesaw","Jar lid","Ramp","Flagpole"], c:0, e:"A seesaw is a lever that turns around a fulcrum."},
+    {q:"Which simple machine is a knife blade?", a:["Wheel and axle","Wedge","Pulley","Inclined plane"], c:1, e:"A knife uses a wedge-shaped edge to cut."}
+  ],
+  mechanics: [
+    {q:"What is a force?", a:["A push or pull","A color","A type of building","A measurement of time"], c:0, e:"A force is a push or a pull."},
+    {q:"Which force pulls objects toward Earth?", a:["Friction","Gravity","Motion","Sound"], c:1, e:"Gravity pulls objects toward Earth."},
+    {q:"What is motion?", a:["A change in position","A kind of material","A machine part","A type of energy only"], c:0, e:"Motion happens when an object changes its position."},
+    {q:"Which force helps shoes grip the ground?", a:["Gravity only","Friction","Light","Magnetism"], c:1, e:"Friction between surfaces can help prevent slipping."},
+    {q:"What happens when you kick a football?", a:["Your foot applies a force","The ball becomes a machine","Gravity disappears","Friction stops existing"], c:0, e:"Your foot applies a force that can change the ball's motion."}
+  ]
+};
+
+let level = "machines", questions = [], index = 0, score = 0, lives = 3;
+const dragPairs = [
+  ["Lever","Seesaw"],
+  ["Pulley","Flagpole"],
+  ["Wedge","Knife"],
+  ["Inclined plane","Ramp"]
+];
+
+function startGame(chosen) {
+  level = chosen;
+  questions = data[level];
+  index = 0; score = 0; lives = 3;
+  document.getElementById("start").classList.remove("active");
+  document.getElementById("result").classList.remove("active");
+  document.getElementById("drag").classList.remove("active");
+  document.getElementById("quiz").classList.add("active");
+  document.getElementById("levelName").textContent = chosen === "machines" ? "LEVEL 1 • MACHINES" : "LEVEL 2 • MECHANICS";
+  updateStats();
+  showQuestion();
+}
+
+function showQuestion() {
+  const item = questions[index];
+  document.getElementById("question").textContent = item.q;
+  const answers = document.getElementById("answers");
+  answers.innerHTML = "";
+  item.a.forEach((text, i) => {
+    const b = document.createElement("button");
+    b.className = "answer";
+    b.textContent = text;
+    b.onclick = () => chooseAnswer(i, b);
+    answers.appendChild(b);
+  });
+  document.getElementById("feedback").textContent = "Choose an answer.";
+  document.getElementById("nextBtn").classList.add("hidden");
+  document.getElementById("bar").style.width = ((index)/questions.length*100) + "%";
+  updateStats();
+}
+
+function chooseAnswer(choice, button) {
+  const item = questions[index];
+  const all = document.querySelectorAll(".answer");
+  all.forEach(b => b.disabled = true);
+  if (choice === item.c) {
+    button.classList.add("correct");
+    score += 100;
+    document.getElementById("feedback").textContent = "✅ Correct! +100 points. " + item.e;
+  } else {
+    button.classList.add("wrong");
+    all[item.c].classList.add("correct");
+    lives--;
+    document.getElementById("feedback").textContent = "❌ Not quite. " + item.e;
+    if (lives <= 0) {
+      document.getElementById("feedback").textContent += " You used all your lives!";
+      document.getElementById("nextBtn").textContent = "See Result →";
+      document.getElementById("nextBtn").onclick = showResult;
+      document.getElementById("nextBtn").classList.remove("hidden");
+      updateStats();
+      return;
+    }
+  }
+  document.getElementById("nextBtn").classList.remove("hidden");
+  updateStats();
+}
+
+function nextQuestion() {
+  index++;
+  if (index >= questions.length) {
+    buildDragGame();
+    document.getElementById("quiz").classList.remove("active");
+    document.getElementById("drag").classList.add("active");
+    document.getElementById("bar").style.width = "100%";
+    document.getElementById("qnum").textContent = "BONUS";
+  } else {
+    showQuestion();
+  }
+}
+
+function buildDragGame() {
+  const d = document.getElementById("draggables");
+  const z = document.getElementById("dropzones");
+  d.innerHTML = ""; z.innerHTML = "";
+  const shuffled = [...dragPairs].sort(() => Math.random() - .5);
+  shuffled.forEach(([machine]) => {
+    const el = document.createElement("div");
+    el.className = "drag-item";
+    el.draggable = true;
+    el.textContent = machine;
+    el.dataset.machine = machine;
+    el.addEventListener("dragstart", e => e.dataTransfer.setData("text/plain", machine));
+    d.appendChild(el);
+  });
+  const shuffledTargets = [...dragPairs].sort(() => Math.random() - .5);
+  shuffledTargets.forEach(([machine, example]) => {
+    const el = document.createElement("div");
+    el.className = "drop-zone";
+    el.dataset.target = machine;
+    el.textContent = "Drop here: " + example;
+    el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("over"); });
+    el.addEventListener("dragleave", () => el.classList.remove("over"));
+    el.addEventListener("drop", e => {
+      e.preventDefault();
+      el.classList.remove("over");
+      const machineName = e.dataTransfer.getData("text/plain");
+      if (machineName === el.dataset.target) {
+        el.classList.add("correct");
+        el.textContent = "✅ " + machineName + " → " + example;
+        const item = document.querySelector('.drag-item[data-machine="' + CSS.escape(machineName) + '"]');
+        if (item) item.classList.add("hidden");
+        score += 50;
+        document.getElementById("dragFeedback").textContent = "Great match! +50 points.";
+      } else {
+        el.classList.add("wrong");
+        document.getElementById("dragFeedback").textContent = "Try again — think about which machine fits that example.";
+        setTimeout(() => el.classList.remove("wrong"), 700);
+      }
+      checkDragComplete();
+      updateStats();
+    });
+    z.appendChild(el);
+  });
+}
+
+function checkDragComplete() {
+  const done = [...document.querySelectorAll(".drop-zone")].every(x => x.classList.contains("correct"));
+  if (done) {
+    document.getElementById("dragFeedback").textContent = "🎉 All four matches are correct! +200 bonus points!";
+    score += 200;
+    document.getElementById("finishBtn").classList.remove("hidden");
+    document.getElementById("finishBtn").disabled = true;
+    document.getElementById("finishBtn").textContent = "Mission Complete!";
+    updateStats();
+  }
+}
+
+function showResult() {
+  document.getElementById("quiz").classList.remove("active");
+  document.getElementById("drag").classList.remove("active");
+  document.getElementById("result").classList.add("active");
+  let badge = score >= 700 ? "🏆" : score >= 450 ? "🥇" : score >= 250 ? "🥈" : "🔧";
+  document.getElementById("resultBadge").textContent = badge;
+  document.getElementById("resultText").innerHTML =
+    "<strong>Your score: " + score + " points</strong><br><br>" +
+    (score >= 700 ? "Outstanding! You think like an engineer!" :
+     score >= 450 ? "Great job! Keep exploring and testing your ideas!" :
+     "Good effort! Engineers improve by testing, learning, and trying again.");
+  document.getElementById("stats").classList.add("hidden");
+  document.querySelector(".progress").classList.add("hidden");
+}
+
+function updateStats() {
+  document.getElementById("score").textContent = score;
+  document.getElementById("lives").textContent = lives;
+  document.getElementById("qnum").textContent = (index + 1) + "/" + questions.length;
+}
+</script>
+</body>
+</html>
